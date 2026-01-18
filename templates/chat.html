@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Customer Support Chat</title>
+
+<style>
+:root {
+    --bg: #f4f6f8;
+    --chat-bg: #ffffff;
+    --user: #2563eb;
+    --bot: #e5e7eb;
+    --text: #111;
+}
+
+body.dark {
+    --bg: #0f172a;
+    --chat-bg: #020617;
+    --user: #3b82f6;
+    --bot: #1e293b;
+    --text: #e5e7eb;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+}
+
+.chat-wrapper {
+    max-width: 420px;
+    width: 100%;
+    height: 100vh;
+    background: var(--chat-bg);
+    display: flex;
+    flex-direction: column;
+}
+
+/* Header */
+.chat-header {
+    padding: 12px;
+    background: var(--user);
+    color: white;
+    text-align: center;
+    position: relative;
+}
+
+.chat-header button {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    background: none;
+    border: none;
+    color: white;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+/* Chat */
+#chat {
+    flex: 1;
+    padding: 12px;
+    overflow-y: auto;
+}
+
+.message {
+    display: flex;
+    margin-bottom: 10px;
+    align-items: flex-end;
+}
+
+.avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    margin-right: 6px;
+}
+
+.user-msg {
+    margin-left: auto;
+    flex-direction: row-reverse;
+}
+
+.user-msg .avatar {
+    margin-left: 6px;
+    margin-right: 0;
+}
+
+.bubble {
+    max-width: 70%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 14px;
+}
+
+.user .bubble {
+    background: var(--user);
+    color: white;
+    border-bottom-right-radius: 4px;
+}
+
+.bot .bubble {
+    background: var(--bot);
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+}
+
+.time {
+    font-size: 10px;
+    opacity: 0.6;
+    margin-top: 2px;
+}
+
+/* Typing */
+.typing {
+    font-size: 12px;
+    font-style: italic;
+    opacity: 0.6;
+}
+
+/* Input */
+.chat-input {
+    display: flex;
+    padding: 10px;
+    border-top: 1px solid #ccc;
+}
+
+.chat-input input {
+    flex: 1;
+    padding: 10px;
+    border-radius: 20px;
+    border: none;
+    outline: none;
+}
+
+.chat-input button {
+    margin-left: 8px;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    border: none;
+    background: var(--user);
+    color: white;
+    cursor: pointer;
+}
+
+/* Floating Admin Panel */
+.admin-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 56px;
+    height: 56px;
+    background: #16a34a;
+    color: white;
+    border-radius: 50%;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.context {
+    position: fixed;
+    bottom: 90px;
+    right: 20px;
+    width: 280px;
+    background: var(--chat-bg);
+    border-radius: 10px;
+    padding: 12px;
+    display: none;
+    box-shadow: 0 10px 25px rgba(0,0,0,.2);
+}
+
+.context input, .context button {
+    width: 100%;
+    margin-bottom: 6px;
+    padding: 8px;
+}
+
+.context button {
+    background: #16a34a;
+    border: none;
+    color: white;
+    border-radius: 6px;
+}
+
+/* Toast */
+.toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #111;
+    color: white;
+    padding: 10px 16px;
+    border-radius: 8px;
+    display: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="chat-wrapper">
+
+    <div class="chat-header">
+        AI Customer Support
+        <button onclick="toggleDark()">🌙</button>
+    </div>
+
+    <div id="chat"></div>
+
+    <div class="chat-input">
+        <input id="message" placeholder="Type a message..." onkeypress="if(event.key==='Enter')sendMessage()">
+        <button onclick="sendMessage()">➤</button>
+    </div>
+
+</div>
+
+<button class="admin-btn" onclick="toggleAdmin()">⚙️</button>
+
+<div class="context" id="adminPanel">
+    <input id="questionInput" placeholder="Question">
+    <input id="answerInput" placeholder="Answer">
+    <button onclick="addQA()">Add Q&A</button>
+    <input type="file" id="fileInput">
+    <button onclick="uploadFile()">Upload File</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const chat = document.getElementById('chat');
+const toast = document.getElementById('toast');
+let typingEl;
+
+function timeNow() {
+    return new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+function showToast(msg) {
+    toast.textContent = msg;
+    toast.style.display = 'block';
+    setTimeout(()=>toast.style.display='none',2000);
+}
+
+function addMessage(text, type) {
+    const msg = document.createElement('div');
+    msg.className = `message ${type === 'user' ? 'user-msg user' : 'bot'}`;
+    msg.innerHTML = `
+        <img class="avatar" src="${type === 'user' ? 'https://i.pravatar.cc/40?img=3' : 'https://i.pravatar.cc/40?img=5'}">
+        <div>
+            <div class="bubble">${text}</div>
+            <div class="time">${timeNow()}</div>
+        </div>`;
+    chat.appendChild(msg);
+    chat.scrollTop = chat.scrollHeight;
+}
+
+async function sendMessage() {
+    const input = message.value.trim();
+    if (!input) return;
+    addMessage(input, 'user');
+    message.value = '';
+
+    typingEl = document.createElement('div');
+    typingEl.className = 'typing';
+    typingEl.textContent = 'Bot is typing...';
+    chat.appendChild(typingEl);
+    chat.scrollTop = chat.scrollHeight;
+
+    try {
+        const res = await fetch('/chat', {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({user_id:'web_user', query:input})
+        });
+        const data = await res.json();
+        typingEl.remove();
+        addMessage(data.response, 'bot');
+    } catch {
+        typingEl.remove();
+        addMessage('Something went wrong.', 'bot');
+    }
+}
+
+function toggleAdmin() {
+    adminPanel.style.display = adminPanel.style.display === 'block' ? 'none' : 'block';
+}
+
+function toggleDark() {
+    document.body.classList.toggle('dark');
+    localStorage.setItem('dark', document.body.classList.contains('dark'));
+}
+
+if (localStorage.getItem('dark') === 'true') toggleDark();
+
+async function addQA() {
+    await fetch('/add_text', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({question:questionInput.value, answer:answerInput.value})
+    });
+    showToast('Q&A Added');
+}
+
+async function uploadFile() {
+    const fd = new FormData();
+    fd.append('file', fileInput.files[0]);
+    await fetch('/upload_document', {method:'POST', body:fd});
+    showToast('File Uploaded');
+}
+</script>
+
+</body>
+</html>
