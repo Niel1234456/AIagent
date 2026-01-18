@@ -1,6 +1,6 @@
 # AI-Powered Customer Support Agent
 
-This project is a production-ready, Transformer-based customer support agent. It uses Hugging Face models for Natural Language Understanding (NLU), a custom dispatcher for specialized domain logic, and a PII protection layer for compliance.
+This project is a Transformer-based customer support agent. It uses Hugging Face models for Natural Language Understanding (NLU), a custom dispatcher for specialized domain logic, and a PII protection layer for compliance.
 
 ## Features
 - **Transformer NLP**: Uses `distilbart` for zero-shot intent classification (no training data required).
